@@ -104,3 +104,13 @@ body.compress-open{overflow:hidden}.compress-panel{position:fixed;inset:0;z-inde
 .compress-levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.compress-levels label{padding:10px 7px;border:1px solid var(--line);border-radius:10px;text-align:center;cursor:pointer;display:flex;align-items:center;flex-direction:column}.compress-levels label:has(input:checked){border-color:var(--accent);background:var(--surface2)}.compress-warning{padding:10px;border-radius:8px;background:#f3d99a55;color:var(--text);font-size:14px}.compress-note{font-size:13px;color:var(--muted)}
 .compress-buttons .primary{flex:1}.compress-content progress{width:100%;accent-color:var(--accent);margin-top:14px}.compress-content #compress-status{font-size:14px;color:var(--muted);min-height:1em;margin:7px 0}.compress-stats{display:flex;align-items:center;gap:12px;margin:14px 0}.compress-stats>div{flex:1;padding:12px;background:var(--surface2);border-radius:9px}.compress-stats small,.compress-stats strong{display:block}.compress-stats small{color:var(--muted)}.compress-stats strong{font-size:22px}.compress-stats>span{color:var(--muted)}#compress-saving{color:#16895a}html[data-theme=dark] #compress-saving{color:#58d89e}#compress-output{width:100%}
 @media(min-width:1000px){.tools-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}@media(max-width:420px){.compress-levels small{font-size:11px}.compress-pickers>*{font-size:13px}.compress-stats strong{font-size:19px}}
+/* Smart OCR */
+body.ocr-open{overflow:hidden}.ocr-panel .compress-content{min-height:0}
+.ocr-small{color:var(--muted);font-size:13px;margin:10px 0}
+#ocr-language{width:100%;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--surface2);color:var(--text);margin-top:10px}
+.ocr-model{border-top:1px solid var(--line);margin-top:14px;padding-top:3px}
+.ocr-model details{margin:10px 0;font-size:13px;color:var(--muted)}.ocr-model summary{cursor:pointer;font-weight:650;color:var(--text)}.ocr-model details a{text-decoration:underline;color:var(--accent)}
+#ocr-text{width:100%;min-height:200px;resize:vertical;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;background:var(--surface2);color:var(--text);font-family:inherit;font-size:16px;padding:12px;line-height:1.5;white-space:pre-wrap}
+.ocr-text-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}#ocr-export-pdf{width:100%}#ocr-status{font-size:14px;color:var(--muted);min-height:1em;margin:7px 0}
+
+body.ocr-open .toast,body.compress-open .toast{z-index:100}
