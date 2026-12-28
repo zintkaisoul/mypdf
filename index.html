@@ -3,15 +3,30 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f4f5f8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="description" content="Đọc và chỉnh sửa PDF ngay trên thiết bị."><title>MyPDF – Zero Cost</title>
+<meta name="description" content="Đọc và chỉnh sửa PDF ngay trên thiết bị."><title>MyPDF Zero Cost · V2.0</title>
 <link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><link rel="icon" href="./icon-192.png">
-<link rel="stylesheet" href="./style.css?v=160">
-<script src="./vendor/pdf-lib.js" defer></script><script type="module" src="./app.js?v=160"></script>
+<link rel="stylesheet" href="./style.css?v=200">
+<script src="./vendor/pdf-lib.js" defer></script><script type="module" src="./app.js?v=200"></script>
 </head>
 <body>
-<header class="top"><a class="brand" href="./"><span class="brand-icon"><svg viewBox="0 0 32 32" fill="none"><path d="M9 4h10l6 6v18H9z" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M19 4v7h6M13 17h8m-8 5h6" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg></span><span>MyPDF<span class="brand-sub">ZERO COST</span></span></a><div class="top-actions"><span class="privacy"><span class="dot"></span> Riêng tư trên thiết bị</span><button class="icon-btn" id="theme" aria-label="Đổi giao diện" title="Đổi giao diện"><span data-icon="moon"></span></button><button class="icon-btn" id="install" title="Cài ứng dụng" aria-label="Cài ứng dụng"><span data-icon="phone"></span></button></div></header>
+<header class="top"><a class="brand" id="brand-home" href="./"><span class="brand-icon"><svg viewBox="0 0 32 32" fill="none"><path d="M9 4h10l6 6v18H9z" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M19 4v7h6M13 17h8m-8 5h6" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg></span><span>MyPDF<span class="brand-sub">ZERO COST · V2.0</span></span></a><div class="top-actions"><span class="privacy"><span class="dot"></span> Riêng tư trên thiết bị</span><button class="icon-btn" id="theme" aria-label="Đổi giao diện" title="Đổi giao diện"><span data-icon="moon"></span></button><button class="icon-btn" id="install" title="Cài ứng dụng" aria-label="Cài ứng dụng"><span data-icon="phone"></span></button></div></header>
 <main>
-<section class="intro"><div><p class="eyebrow">KHÔNG GIAN TÀI LIỆU</p><h1>PDF của bạn.<br class="mobile-break"> Toàn quyền kiểm soát.</h1><p>Scan, đọc, gộp, tách và chỉnh sửa PDF ngay trên thiết bị.</p></div><button class="primary" id="import-main"><span data-icon="plus"></span> Thêm PDF</button></section>
+<section id="home-view" class="app-section">
+<div class="home-hero">
+ <div class="home-hero-copy"><h1>Tài liệu của bạn.</h1><p>Mở, scan và chỉnh sửa PDF ngay trên thiết bị.</p></div>
+ <div class="home-hero-actions"><button id="import-main" class="home-quick home-quick-primary"><span data-icon="file"></span><span><strong>Mở PDF</strong><small>Chọn từ Tệp</small></span></button><button id="home-scan" class="home-quick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M7 9h10v6H7z"/></svg><span><strong>Scan tài liệu</strong><small>Dùng camera</small></span></button></div>
+</div>
+<div class="home-workspace-card" id="home-session" hidden><div class="home-workspace-icon"><span data-icon="layers"></span></div><div><strong>Phiên đang làm việc</strong><small id="home-session-count">0 trang</small></div><button id="home-continue" class="secondary" data-route="workspace">Tiếp tục <span data-icon="right"></span></button></div>
+<div class="home-dashboard">
+ <section class="home-recent-card"><div class="home-card-heading"><div><h2>Tài liệu gần đây</h2><p id="home-doc-count">Đang mở kho…</p></div><button id="home-library" class="text-btn">Xem tất cả <span data-icon="right"></span></button></div>
+ <div id="home-recent" aria-live="polite"><p class="home-empty">Đang tải tài liệu…</p></div></section>
+ <section class="home-shortcuts-card"><div class="home-card-heading"><h2>Công cụ nhanh</h2><button class="text-btn" data-route="tools">Tất cả <span data-icon="right"></span></button></div>
+ <div class="home-shortcuts"><button class="quick-tool" data-quick-tool="merge"><span class="tool-icon purple" data-icon="layers"></span><span>Gộp PDF</span></button><button class="quick-tool" data-quick-tool="split"><span class="tool-icon amber" data-icon="scissors"></span><span>Tách PDF</span></button><button class="quick-tool" data-quick-tool="compress"><span class="tool-icon green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 3l7 7m0-5v5H5m16 11-7-7m0 5v-5h5M21 3l-7 7m0-5v5h5M3 21l7-7m0 5v-5H5"/></svg></span><span>Nén PDF</span></button><button class="quick-tool" data-quick-tool="convert"><span class="tool-icon blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 4h9v8H4zM4 10l3-3 3 3 2-2M16 3h4v7m-3-3 3 3 3-3M20 20h-9m3-3-3 3 3 3M16 13h5v8h-5z"/></svg></span><span>Chuyển đổi</span></button></div>
+ <div class="home-storage"><span data-icon="shield"></span><div><strong id="home-storage-count">Kho lưu cục bộ</strong><small id="home-storage-size">Không upload tài liệu</small></div><button id="home-storage-open" class="secondary" aria-label="Mở kho tài liệu"><span data-icon="right"></span></button></div>
+ </section>
+</div>
+</section>
+<section id="tools-view" class="app-section" hidden><div class="section-title-v2"><h1>Công cụ PDF</h1><p>Chọn thao tác bạn cần thực hiện.</p></div>
 <section class="tools-grid" aria-label="Công cụ PDF">
 <button class="tool scan-tool" data-action="scan"><span class="tool-icon green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M7 9h10v6H7z"/></svg></span><span><strong>Scan tài liệu</strong><small>Chụp và tạo PDF</small></span></button>
 <button class="tool" data-action="open"><span class="tool-icon red" data-icon="file"></span><span><strong>Đọc PDF</strong><small>Mở và xem tài liệu</small></span></button>
@@ -22,17 +37,19 @@
 <button class="tool" data-action="compress"><span class="tool-icon green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M3 3l7 7m0-5v5H5m16 11-7-7m0 5v-5h5M21 3l-7 7m0-5v5h5M3 21l7-7m0 5v-5H5"/></svg></span><span><strong>Nén PDF</strong><small>Giảm dung lượng tệp</small></span></button>
 <button class="tool" data-action="convert"><span class="tool-icon blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 4h9v8H4zM4 10l3-3 3 3 2-2 1 1M16 3h4v7m-3-3 3 3 3-3M20 20h-9m3-3-3 3 3 3M16 13h5v8h-5z"/></svg></span><span><strong>Chuyển đổi PDF</strong><small>PDF ↔ JPG / PNG</small></span></button>
 <button class="tool docs-tool" data-action="documents"><span class="tool-icon purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M3 6h7l2 3h9v12H3zM3 6V3h7l2 3h9v3"/></svg></span><span><strong>Kho tài liệu</strong><small>Lưu PDF và quản lý thư mục</small></span></button>
-</section>
-<div class="workspace-title"><h2>Không gian làm việc</h2><span id="count">0 trang</span></div>
+</section></section>
+<section id="workspace-view" class="app-section" hidden>
+<div class="workspace-title-v2"><div><h1>Phiên làm việc</h1><p id="workspace-summary">Chưa có tài liệu</p></div><div class="workspace-title-actions"><button id="workspace-add" class="primary"><span data-icon="plus"></span> Thêm PDF</button><button id="workspace-clear" class="secondary">Phiên mới</button></div></div>
+<div class="workspace-title"><h2>Quản lý trang</h2><span id="count">0 trang</span></div>
 <section class="workspace" id="workspace">
-<aside class="sidebar"><div class="section-head"><h3>Tệp nguồn</h3><button class="small-icon" id="add-file" title="Thêm PDF" aria-label="Thêm PDF"><span data-icon="plus"></span></button></div><div id="files" class="files"><p class="muted">Chưa có tài liệu</p></div><button class="text-btn" id="blank"><span data-icon="plus"></span> Thêm trang trắng</button><hr><div class="help"><span data-icon="shield"></span><div><strong>Không tải file lên mạng</strong><p>File chỉ tồn tại trong phiên làm việc. Hãy xuất bản sao trước khi đóng ứng dụng.</p></div></div></aside>
+<aside class="sidebar"><div class="section-head"><h3>Tệp nguồn</h3><button class="small-icon" id="add-file" title="Thêm PDF" aria-label="Thêm PDF"><span data-icon="plus"></span></button></div><div id="files" class="files"><p class="muted">Chưa có tài liệu</p></div><button class="text-btn" id="blank"><span data-icon="plus"></span> Thêm trang trắng</button><hr><div class="help"><span data-icon="shield"></span><div><strong>Không tải file lên mạng</strong><p>Phiên làm việc không tự lưu. Xuất PDF hoặc lưu vào kho để giữ bản sao.</p></div></div></aside>
 <div class="content">
 <div id="empty" class="empty"><div class="empty-art"><span data-icon="file"></span></div><h2>Bắt đầu với một file PDF</h2><p>Chọn file từ thiết bị hoặc kéo thả vào đây.</p><button class="primary" id="choose"><span data-icon="upload"></span> Chọn tệp PDF</button><button class="text-btn" id="demo">Thử tài liệu mẫu</button></div>
-<div id="editor" hidden>
+<div class="history-bar" id="history-bar"><button id="undo-edit" class="secondary" aria-label="Hoàn tác chỉnh sửa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 8 4 13l5 5M4 13h10a6 6 0 1 0 0-12"/></svg> Hoàn tác</button><button id="redo-edit" class="secondary" aria-label="Làm lại chỉnh sửa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="m15 8 5 5-5 5m5-5H10a6 6 0 1 1 0-12"/></svg> Làm lại</button></div><div id="editor" hidden>
 <div class="editor-bar"><div class="view-tabs"><button class="tab active" id="pages-tab"><span data-icon="grid"></span> Trang</button><button class="tab" id="reader-tab"><span data-icon="book"></span> Đọc</button></div><button class="secondary" id="export-all"><span data-icon="download"></span> Xuất PDF</button></div>
 <div id="page-mode"><div class="selection-row"><label><input type="checkbox" id="select-all"> Chọn tất cả</label><span id="selected-count">0 đã chọn</span></div>
 <div class="edit-controls"><button id="left" title="Di chuyển trang lên trước"><span data-icon="left"></span> Trước</button><button id="right" title="Di chuyển trang ra sau"><span data-icon="right"></span> Sau</button><button id="rotate"><span data-icon="rotate"></span> Xoay</button><button id="remove" class="danger"><span data-icon="trash"></span> Xóa</button><button id="extract"><span data-icon="scissors"></span> Tách</button><button id="annotate-page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m4 17 5-1L20 5l-4-4L5 12l-1 5Zm9-13 4 4M3 21h18"/></svg> Ký / Chèn chữ</button></div>
-<div class="pages" id="pages"></div><p class="hint">Chạm vào trang để chọn. Dùng nút Trước / Sau hoặc kéo thả để sắp xếp.</p></div>
+<div class="pages" id="pages"></div><p class="hint">Chạm để chọn trang. Dùng Trước / Sau hoặc kéo thả để sắp xếp. Hoàn tác tối đa 20 bước; thêm hoặc xóa tệp nguồn sẽ đặt lại lịch sử.</p></div>
 <div id="reader-mode" class="focus-reader" role="region" aria-label="Trình đọc PDF" hidden>
 <div class="reader-header"><button id="reader-close" class="secondary"><span data-icon="left"></span><span>Quản lý trang</span></button><span id="reader-title" class="reader-title"></span><button id="reader-search-toggle" class="secondary" aria-label="Tìm kiếm nội dung" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button><button id="reader-annotate" class="secondary" aria-label="Ký hoặc chèn chữ lên trang"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m4 17 5-1L20 5l-4-4L5 12l-1 5Zm9-13 4 4M3 21h18"/></svg></button><button id="reader-export" class="secondary" aria-label="Xuất PDF"><span data-icon="download"></span><span class="reader-export-label">Xuất PDF</span></button></div>
 <div class="reader-controls"><div class="reader-nav"><button id="prev" class="secondary" aria-label="Trang trước"><span data-icon="left"></span></button><label class="page-jump"><input id="reader-jump" type="number" inputmode="numeric" min="1" value="1" aria-label="Đến trang"><span id="reader-count"></span></label><button id="next" class="secondary" aria-label="Trang sau"><span data-icon="right"></span></button></div><label class="reader-zoom"><select id="zoom" aria-label="Mức thu phóng"><option value="1">Vừa chiều rộng</option><option value="1.25">125%</option><option value="1.5">150%</option><option value="2">200%</option><option value="3">300%</option><option id="zoom-custom" value="custom" hidden>100%</option></select></label></div>
@@ -43,9 +60,16 @@
 <div class="reader-progress" aria-hidden="true"><span id="reader-progress-bar"></span></div>
 <div class="canvas-wrap" id="reader-canvas" tabindex="0" aria-label="Cuộn dọc để đọc các trang PDF"></div></div>
 </div></div>
-</section>
+</section></section>
 <footer><div><span data-icon="shield"></span> Không tài khoản · Không quảng cáo · Không watermark</div><span id="offline">Đang kiểm tra offline…</span></footer>
 </main>
+<nav class="bottom-nav" aria-label="Điều hướng chính">
+ <button id="nav-home" data-route="home" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="m3 10 9-7 9 7v11h-6v-7H9v7H3z"/></svg><span>Trang chủ</span></button>
+ <button id="nav-tools" data-route="tools"><span data-icon="grid"></span><span>Công cụ</span></button>
+ <button id="nav-scan" class="nav-scan"><span class="nav-scan-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M7 9h10v6H7z"/></svg></span><span>Scan</span></button>
+ <button id="nav-docs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 6h7l2 3h9v12H3zM3 6V3h7l2 3h9v3"/></svg><span>Kho PDF</span></button>
+ <button id="nav-workspace" data-route="workspace"><span data-icon="layers"></span><span>Đang mở</span><span id="nav-workspace-count" class="nav-count" hidden></span></button>
+</nav>
 <section id="scanner" class="scanner" role="region" aria-label="Scan tài liệu" hidden>
 <header class="scanner-header"><button id="scan-close" class="secondary"><span data-icon="left"></span> Đóng</button><div class="scan-header-title"><strong>Scan tài liệu</strong><small id="scan-count">0 trang</small></div><button id="scan-finish" class="primary" disabled><span data-icon="download"></span> Tạo PDF</button></header>
 <div id="scan-review" class="scanner-body">

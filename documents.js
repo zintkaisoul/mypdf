@@ -6,9 +6,9 @@ const localDate=n=>n?new Date(n).toLocaleDateString('vi-VN'):'Chưa mở';
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
 function share(blob,name,toast){const f=new File([blob],name,{type:blob.type});if(!navigator.share||!navigator.canShare?.({files:[f]})){download(blob,name);toast('Thiết bị không hỗ trợ chia sẻ tệp này; đã gửi yêu cầu tải xuống.');return}navigator.share({files:[f],title:name}).catch(e=>{if(e.name!=='AbortError')toast('Không chia sẻ được. Hãy tải xuống.')})}
 const button=(label,action,cls='secondary')=>{const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=label;b.onclick=action;return b};
-export function createDocumentManager({PDFLib,hasWorkspace,getWorkspace,onOpen,modal,toast}){
+export function createDocumentManager({PDFLib,hasWorkspace,getWorkspace,onOpen,modal,toast,onLibraryChange=()=>{}}){
  const panel=$('docs-panel'),filter=$('docs-filter'),search=$('docs-search'),sort=$('docs-sort'),status=$('docs-status'),list=$('docs-list');
- let storePromise=null,docs=[],folders=[],busy=false,ready=false,controller=null,backupBlob=null,backupName='',externalSaving=false;
+ let storePromise=null,docs=[],folders=[],busy=false,ready=false,controller=null,backupBlob=null,backupName='',externalSaving=false,externalOpening=false;
  const getStore=()=>storePromise||(storePromise=openStore().catch(e=>{storePromise=null;throw e}));
  const validatePDF=async bytes=>{const d=await PDFLib.PDFDocument.load(bytes,{updateMetadata:false});const n=d.getPageCount();if(n<1)throw new Error('PDF không có trang.');return n};
  function currentFolder(){return filter.value.startsWith('folder:')?filter.value.slice(7):null}
@@ -42,7 +42,7 @@ export function createDocumentManager({PDFLib,hasWorkspace,getWorkspace,onOpen,m
   }
   controls()
  }
- async function refresh(){const s=await getStore(),result=await s.snapshot();docs=result.documents;folders=result.folders;ready=true;render()}
+ async function refresh(){const s=await getStore(),result=await s.snapshot();docs=result.documents;folders=result.folders;ready=true;render();onLibraryChange()}
  async function activity(fn,success='',cancelable=false){
   if(busy)return;busy=true;controller=cancelable?new AbortController():null;status.textContent='Đang xử lý…';controls();
   try{const s=await getStore();await fn(s,controller?.signal);if(success)status.textContent=success;else if(status.textContent==='Đang xử lý…')status.textContent='Hoàn tất.'}
@@ -55,7 +55,7 @@ export function createDocumentManager({PDFLib,hasWorkspace,getWorkspace,onOpen,m
  function hide(){if(busy)return;clearBackup();panel.hidden=true;document.body.classList.remove('docs-open')}
  async function saveExternal(file,pages){
   if(externalSaving||busy)throw new Error('Kho đang lưu dữ liệu khác. Vui lòng thử lại.');
-  externalSaving=true;try{const s=await getStore();const record=createDocument(file.name,file,pages,null);await s.add([record]);if(!panel.hidden)await refresh();return record.meta}
+  externalSaving=true;try{const s=await getStore();const record=createDocument(file.name,file,pages,null);await s.add([record]);if(!panel.hidden)await refresh();else onLibraryChange();return record.meta}
   finally{externalSaving=false}
  }
  function askName(title,value,action){
@@ -64,7 +64,7 @@ export function createDocumentManager({PDFLib,hasWorkspace,getWorkspace,onOpen,m
  }
  function confirm(title,message,action){modal(title,message,[{label:'Hủy'},{label:'Xác nhận',primary:true,action}])}
  async function openPDF(id){
-  await activity(async s=>{const {meta,blob}=await s.get(id);await s.update(id,{lastOpened:true});const file=asFile(blob,meta.name);
+  await activity(async s=>{const {meta,blob}=await s.get(id);await s.update(id,{lastOpened:true});onLibraryChange();const file=asFile(blob,meta.name);
    // Existing workspace pages are preserved; a copy is imported, never edited in-place.
    busy=false;hide();await onOpen(file);},'');
  }
@@ -106,5 +106,7 @@ export function createDocumentManager({PDFLib,hasWorkspace,getWorkspace,onOpen,m
   },'',true));
  };
  $('docs-persist').onclick=()=>activity(async()=>{const persisted=await navigator.storage.persist();status.textContent=persisted?'Trình duyệt đã cấp quyền lưu bền vững. Vẫn nên sao lưu định kỳ.':'Trình duyệt chưa cấp quyền lưu bền vững. Hãy sao lưu định kỳ.'});
- controls();return {open,saveExternal};
+ async function getHomeSnapshot(){const store=await getStore();return store.snapshot()}
+ async function openSaved(id){if(externalOpening||busy)return;externalOpening=true;try{const store=await getStore(),{meta,blob}=await store.get(id);await store.update(id,{lastOpened:true});onLibraryChange();await onOpen(asFile(blob,meta.name))}catch(e){toast('Không thể mở PDF: '+(e.message||e))}finally{externalOpening=false}}
+ controls();return {open,saveExternal,getHomeSnapshot,openSaved};
 }
