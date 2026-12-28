@@ -1,5 +1,6 @@
 import * as pdfjs from './vendor/pdf.min.mjs';
 import {buildPDF,moveSelected} from './engine.js';
+import {normalizeQuery,findTextMatches,highlightPolygon,clampZoom,pinchZoom} from './reader-tools.js?v=103';
 pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.min.mjs',import.meta.url).href;
 const $=id=>document.getElementById(id),lib=globalThis.PDFLib;
 const icons={moon:'<path d="M20.9 13.4A9 9 0 0 1 10.6 3.1 9 9 0 1 0 20.9 13.4Z"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',phone:'<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/>',plus:'<path d="M12 5v14M5 12h14"/>',file:'<path d="M6 2h8l6 6v14H6z M14 2v6h6 M9 13h8m-8 4h6"/>',layers:'<path d="M12 3 3 8l9 5 9-5-9-5ZM3 12l9 5 9-5M3 16l9 5 9-5"/>',scissors:'<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="m8 8 13 13M8 16 21 3"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',shield:'<path d="m12 2 8 4v6c0 5-8 10-8 10s-8-5-8-10V6l8-4Z"/><path d="m8 12 3 3 5-6"/>',upload:'<path d="M12 16V3m-5 5 5-5 5 5M4 16v5h16v-5"/>',download:'<path d="M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5"/>',book:'<path d="M12 5C9 3 6 3 3 4v16c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1Zm0 0v16"/>',left:'<path d="m15 5-7 7 7 7"/>',right:'<path d="m9 5 7 7-7 7"/>',rotate:'<path d="M4 12a8 8 0 1 1 2 5.5M4 4v8h8"/>',trash:'<path d="M3 6h18M9 6V3h6v3m3 0-1 15H7L6 6m4 4v7m4-7v7"/>'};
@@ -30,7 +31,7 @@ function renderFiles(){
 function getPreview(s){if(!s.preview){s.preview=pdfjs.getDocument({data:s.bytes.slice(),cMapUrl:new URL('./vendor/cmaps/',import.meta.url).href,cMapPacked:true,standardFontDataUrl:new URL('./vendor/standard_fonts/',import.meta.url).href,wasmUrl:new URL('./vendor/wasm/',import.meta.url).href,iccUrl:new URL('./vendor/iccs/',import.meta.url).href,isEvalSupported:false,useSystemFonts:true,enableXfa:false}).promise;}return s.preview}
 async function draw(p,container,width,thumbnail=false){
  const cnv=document.createElement('canvas');let ratio=Math.min(devicePixelRatio||1,thumbnail?1.5:2);let viewport,task;
- if(!p.source){let landscape=p.rotation%180!==0;let h=width*(landscape?595/842:842/595);cnv.width=width*ratio;cnv.height=h*ratio;cnv.style.width=width+'px';cnv.style.height=h+'px';cnv.getContext('2d').fillStyle='#fff';cnv.getContext('2d').fillRect(0,0,cnv.width,cnv.height)}
+ if(!p.source){let landscape=p.rotation%180!==0;let h=width*(landscape?595/842:842/595);ratio=Math.min(ratio,Math.sqrt(3500000/(width*h)),4096/Math.max(width,h));cnv.width=width*ratio;cnv.height=h*ratio;cnv.style.width=width+'px';cnv.style.height=h+'px';cnv.getContext('2d').fillStyle='#fff';cnv.getContext('2d').fillRect(0,0,cnv.width,cnv.height)}
  else{let source=sources.get(p.source);if(!source)return;const doc=await getPreview(source);const page=await doc.getPage(p.index+1);const rotation=(page.rotate+p.rotation+360)%360;let base=page.getViewport({scale:1,rotation});const scale=Math.min(width/base.width,thumbnail?220/base.height:5);const cssView=page.getViewport({scale,rotation});ratio=Math.min(ratio,Math.sqrt(3500000/(cssView.width*cssView.height)),4096/Math.max(cssView.width,cssView.height));viewport=page.getViewport({scale:scale*ratio,rotation});cnv.width=Math.ceil(viewport.width);cnv.height=Math.ceil(viewport.height);cnv.style.width=Math.round(viewport.width/ratio)+'px';cnv.style.height=Math.round(viewport.height/ratio)+'px';task=page.render({canvas:cnv,canvasContext:cnv.getContext('2d'),viewport});await task.promise}
  if(container.isConnected)container.replaceChildren(cnv);
 }
@@ -50,7 +51,15 @@ function pageRatio(p){
  const crop=src.getCropBox(),rot=(src.getRotation().angle+p.rotation+360)%360;
  const ratio=rot%180===0?crop.height/crop.width:crop.width/crop.height;return Number.isFinite(ratio)&&ratio>0?Math.min(15,Math.max(.07,ratio)):841.89/595.28;
 }
-function readerWidth(){return Math.max(140,Math.min(880,$('reader-canvas').clientWidth-24))*Number($('zoom').value)}
+let readerZoom=1,readerStack=null,pinch=null,searchGeneration=0,searchTimer=null,searchResults=[],searchByPage=new Map(),searchActive=-1,searchRunning=false,searchTerm='';
+function readerWidth(){return Math.max(140,Math.min(880,$('reader-canvas').clientWidth-24))*readerZoom}
+function setZoomValue(value){
+ readerZoom=clampZoom(value);
+ const select=$('zoom'),custom=$('zoom-custom');
+ const standard=[1,1.25,1.5,2,3].find(z=>Math.abs(z-readerZoom)<.005);
+ if(standard!==undefined){readerZoom=standard;custom.hidden=true;select.value=String(standard);}
+ else{custom.hidden=false;custom.textContent=Math.round(readerZoom*100)+'%';select.value='custom';}
+}
 function updateReaderCounter(){
  const input=$('reader-jump');input.max=pages.length;
  if(document.activeElement!==input)input.value=readerIndex+1;
@@ -83,14 +92,14 @@ function pumpReader(){
   draw(slot.p,holder,slot.width).then(()=>{
    if(slot.version!==readerVersion||slot.token!==token||!slot.near){const cv=holder.querySelector('canvas');if(cv){cv.width=0;cv.height=0}holder.remove();slot.state='idle';if(slot.version===readerVersion&&slot.el.isConnected){slot.el.replaceChildren(slot.label);if(slot.near)queueSlot(slot);}return;}
    if(!holder.querySelector('canvas'))throw Error('Không thể hiển thị trang');
-   slot.state='ready';
+   slot.state='ready';paintHighlights(slot);
   }).catch(()=>{if(slot.version!==readerVersion||!slot.el.isConnected)return;slot.state='error';slot.el.replaceChildren(slot.label);slot.label.textContent='Trang '+slot.number+' · Không thể hiển thị';}).finally(()=>{readerActive--;pumpReader()});
  }
 }
 function clearReader(){
  readerVersion++;readerObserver?.disconnect();readerObserver=null;readerQueue=[];
  for(const slot of readerSlots)releaseSlot(slot);
- readerSlots=[];$('reader-canvas').replaceChildren();
+ readerSlots=[];readerStack=null;$('reader-canvas').replaceChildren();
 }
 function goToReaderPage(index,fraction=0){
  if(!readerSlots.length)return;
@@ -107,21 +116,27 @@ function renderReader(anchor=null){
  const restore=anchor||readerScrollAnchor||{id:pages[readerIndex]?.id,fraction:0};
  clearReader();const version=readerVersion,width=readerWidth();
  const fragment=document.createDocumentFragment();
+ readerStack=document.createElement('div');readerStack.className='reader-stack';readerStack.style.width=Math.max(width,wrap.clientWidth-24)+'px';
  pages.forEach((p,index)=>{
   const el=document.createElement('section');el.className='reader-sheet';el.style.width=width+'px';el.style.height=Math.max(30,width*pageRatio(p))+'px';el.setAttribute('aria-label','Trang '+(index+1));
   const label=document.createElement('span');label.className='reader-placeholder';label.textContent='Trang '+(index+1);el.append(label);
   const slot={el,label,p,number:index+1,width,near:false,token:0,state:'idle',version};readerSlots.push(slot);fragment.append(el);
  });
- wrap.append(fragment);
+ readerStack.append(fragment);wrap.append(readerStack);
  // Extra space after a short final page allows it to align at the top.
- const tail=document.createElement('div');tail.setAttribute('aria-hidden','true');tail.style.height=Math.max(0,wrap.clientHeight-readerSlots[readerSlots.length-1].el.offsetHeight-24)+'px';wrap.append(tail);
+ const tail=document.createElement('div');tail.setAttribute('aria-hidden','true');tail.style.height=Math.max(0,wrap.clientHeight-readerSlots[readerSlots.length-1].el.offsetHeight-24)+'px';readerStack.append(tail);
  const slotMap=new Map(readerSlots.map(slot=>[slot.el,slot]));
  readerObserver=new IntersectionObserver(entries=>{for(const entry of entries){const slot=slotMap.get(entry.target);if(entry.isIntersecting)queueSlot(slot);else releaseSlot(slot);}},{root:wrap,rootMargin:'750px 0px 750px 0px'});
  readerSlots.forEach(slot=>readerObserver.observe(slot.el));
  const target=readerSlots.findIndex(x=>x.p.id===restore.id);goToReaderPage(target>=0?target:readerIndex,restore.fraction||0);
+ if(Number.isFinite(restore.focusY)){
+  const slot=readerSlots[readerIndex];wrap.scrollTop=slot.el.offsetTop+restore.fraction*slot.el.offsetHeight-restore.focusY;
+  wrap.scrollLeft=slot.el.offsetLeft+restore.xFraction*slot.el.offsetWidth-restore.focusX;
+ }else if(Number.isFinite(restore.scrollX))wrap.scrollLeft=restore.scrollX;
+
 }
 $('reader-canvas').addEventListener('scroll',()=>{
- if(readerFrame)return;readerFrame=requestAnimationFrame(()=>{readerFrame=0;if(view!=='reader'||!readerSlots.length)return;readerScrollAnchor=anchorFromScroll();readerIndex=readerScrollAnchor.index;updateReaderCounter();});
+ if(readerFrame||pinch)return;readerFrame=requestAnimationFrame(()=>{readerFrame=0;if(view!=='reader'||!readerSlots.length||pinch)return;readerScrollAnchor=anchorFromScroll();readerIndex=readerScrollAnchor.index;updateReaderCounter();});
 },{passive:true});
 function render(){for(const k of selected)if(!pages.some(p=>p.id===k))selected.delete(k);readerIndex=Math.max(0,Math.min(readerIndex,pages.length-1));$('empty').hidden=pages.length>0;$('editor').hidden=!pages.length;renderFiles();updateControls();if(view==='pages')renderPages();else if(pages.length)renderReader();else setView('pages')}
 function setView(v,explicitIndex=null){
@@ -133,7 +148,7 @@ function setView(v,explicitIndex=null){
   if(explicitIndex!==null){readerIndex=explicitIndex;readerScrollAnchor=null;}
   else if(!readerScrollAnchor){const chosen=pages.findIndex(p=>selected.has(p.id));if(chosen>=0)readerIndex=chosen;}
   if(pages.length){renderReader();$('reader-close').focus({preventScroll:true})}
- }else{clearReader();document.body.classList.remove('reader-open');renderPages();if(previous==='reader'&&readerReturnFocus?.isConnected)readerReturnFocus.focus({preventScroll:true})}
+ }else{closeSearch(false);cancelPinch();clearReader();document.body.classList.remove('reader-open');renderPages();if(previous==='reader'&&readerReturnFocus?.isConnected)readerReturnFocus.focus({preventScroll:true})}
 }
 $('pages-tab').onclick=()=>setView('pages');$('reader-tab').onclick=()=>setView('reader');$('reader-close').onclick=()=>setView('pages');
 $('reader-export').onclick=()=>prepareExport(pages,'MyPDF-ket-qua.pdf');
@@ -141,9 +156,134 @@ $('prev').onclick=()=>goToReaderPage(readerIndex-1);
 $('next').onclick=()=>goToReaderPage(readerIndex+1);
 $('reader-jump').onchange=e=>{const n=Number(e.target.value);if(Number.isFinite(n)&&n>=1&&n<=pages.length){goToReaderPage(Math.floor(n)-1);e.target.blur()}else e.target.value=readerIndex+1};
 $('reader-jump').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur()}});
-$('zoom').onchange=()=>renderReader(anchorFromScroll());
-window.addEventListener('resize',()=>{clearTimeout(readerResizeTimer);readerResizeTimer=setTimeout(()=>{if(view==='reader'&&readerSlots.length&&Math.abs(readerSlots[0].width-readerWidth())>3)renderReader(anchorFromScroll())},120)});
-window.addEventListener('keydown',e=>{if(view==='reader'&&e.key==='Escape'&&!$('modal').open)setView('pages')});
+$('zoom').onchange=()=>{const val=Number($('zoom').value);if(!Number.isFinite(val))return;const wrap=$('reader-canvas'),anchor=anchorFromScroll();anchor.scrollX=wrap.scrollLeft*val/readerZoom;setZoomValue(val);renderReader(anchor)};
+
+
+// Touch zoom uses a cheap visual transform during the gesture; high-DPI canvases
+// are regenerated only at gesture end, preserving the point between the fingers.
+const scrollReader=$('reader-canvas');
+function touchCenter(t){return {x:(t[0].clientX+t[1].clientX)/2,y:(t[0].clientY+t[1].clientY)/2,d:Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY)}}
+function pinchAnchor(center){
+ const wr=scrollReader.getBoundingClientRect(),x=center.x-wr.left,y=center.y-wr.top;
+ const globalY=scrollReader.scrollTop+y;
+ let low=0,high=readerSlots.length-1;
+ while(low<high){let mid=Math.floor((low+high+1)/2);if(readerSlots[mid].el.offsetTop<=globalY)low=mid;else high=mid-1;}
+ const sl=readerSlots[low];
+ return {id:sl.p.id,index:low,fraction:Math.max(0,Math.min(1,(globalY-sl.el.offsetTop)/Math.max(1,sl.el.offsetHeight))),xFraction:Math.max(0,Math.min(1,(scrollReader.scrollLeft+x-sl.el.offsetLeft)/Math.max(1,sl.el.offsetWidth))),focusX:x,focusY:y};
+}
+function cancelPinch(){if(pinch&&readerStack){readerStack.style.transform='';readerStack.style.transformOrigin='';readerStack.classList.remove('pinching')}pinch=null;}
+function finishPinch(){
+ if(!pinch)return;
+ const p=pinch;cancelPinch();
+ if(Math.abs(p.zoom-readerZoom)<.005)return;
+ const rect=scrollReader.getBoundingClientRect();p.anchor.focusX=p.last.x-rect.left;p.anchor.focusY=p.last.y-rect.top;
+ setZoomValue(p.zoom);renderReader(p.anchor);
+}
+scrollReader.addEventListener('touchstart',e=>{
+ if(view!=='reader'||e.touches.length<2||!readerSlots.length||!readerStack)return;
+ if(e.cancelable)e.preventDefault();
+ if(pinch)return;
+ const c=touchCenter(e.touches),r=readerStack.getBoundingClientRect();
+ pinch={start:c,last:c,zoom:readerZoom,initial:readerZoom,anchor:pinchAnchor(c)};
+ readerStack.classList.add('pinching');readerStack.style.transformOrigin=(c.x-r.left)+'px '+(c.y-r.top)+'px';
+},{passive:false});
+scrollReader.addEventListener('touchmove',e=>{
+ if(!pinch||e.touches.length<2||!readerStack)return;
+ if(e.cancelable)e.preventDefault();
+ const c=touchCenter(e.touches);pinch.last=c;pinch.zoom=pinchZoom(pinch.initial,pinch.start.d,c.d);
+ readerStack.style.transform='translate('+(c.x-pinch.start.x)+'px,'+(c.y-pinch.start.y)+'px) scale('+(pinch.zoom/pinch.initial)+')';
+},{passive:false});
+scrollReader.addEventListener('touchend',e=>{if(pinch&&e.touches.length<2){if(e.cancelable)e.preventDefault();finishPinch()}},{passive:false});
+scrollReader.addEventListener('touchcancel',()=>{if(pinch)finishPinch()},{passive:true});
+// Safari's gesture event is non-standard but can otherwise zoom the whole web app.
+for(const type of ['gesturestart','gesturechange','gestureend'])scrollReader.addEventListener(type,e=>{if(view==='reader'&&e.cancelable)e.preventDefault()},{passive:false});
+
+// PDF search: scan the text layer in page order, keep polygon locations only.
+// Search runs locally and is cancellable; image-only PDFs require OCR later.
+function paintHighlights(slot){
+ const holder=slot.el.querySelector('.reader-sheet-content');
+ if(!holder||!holder.querySelector('canvas'))return;
+ holder.querySelector('.pdf-highlights')?.remove();
+ const results=searchByPage.get(slot.p.id);
+ if(!results?.length)return;
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+ svg.setAttribute('viewBox','0 0 1 1');svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('aria-hidden','true');svg.classList.add('pdf-highlights');
+ for(const result of results)for(const poly of result.polygons){
+  const el=document.createElementNS(ns,'polygon');el.setAttribute('points',poly.map(p=>p.join(',')).join(' '));el.classList.add(result===searchResults[searchActive]?'highlight-active':'highlight-match');svg.append(el);
+ }
+ holder.append(svg);
+}
+function refreshHighlights(){for(const sl of readerSlots)if(sl.state==='ready')paintHighlights(sl)}
+function searchStatus(message){
+ $('reader-search-status').textContent=message;
+ $('search-prev').disabled=!searchResults.length;
+ $('search-next').disabled=!searchResults.length;
+}
+function clearSearch(){
+ ++searchGeneration;clearTimeout(searchTimer);searchTimer=null;searchResults=[];searchByPage=new Map();searchActive=-1;searchRunning=false;searchTerm='';refreshHighlights();searchStatus('Nhập từ khóa để tìm kiếm.');
+}
+function closeSearch(focus=true){clearSearch();$('reader-search-panel').hidden=true;$('reader-search-toggle').setAttribute('aria-expanded','false');$('reader-search-input').value='';if(focus)$('reader-search-toggle').focus({preventScroll:true});}
+function openSearch(){
+ $('reader-search-panel').hidden=false;$('reader-search-toggle').setAttribute('aria-expanded','true');$('reader-search-input').focus({preventScroll:true});
+}
+function goToResult(index){
+ if(!searchResults.length)return;
+ searchActive=(index+searchResults.length)%searchResults.length;
+ const result=searchResults[searchActive],target=readerSlots.findIndex(s=>s.p.id===result.pageId);
+ if(target<0)return;
+ const slot=readerSlots[target],wrap=$('reader-canvas');
+ const poly=result.polygons[0];
+ if(poly?.length){
+  const x=poly.reduce((sum,p)=>sum+p[0],0)/poly.length,y=poly.reduce((sum,p)=>sum+p[1],0)/poly.length;
+  wrap.scrollTop=slot.el.offsetTop+y*slot.el.offsetHeight-wrap.clientHeight*.35;
+  if(slot.el.offsetWidth>wrap.clientWidth)wrap.scrollLeft=slot.el.offsetLeft+x*slot.el.offsetWidth-wrap.clientWidth*.5;
+  readerIndex=target;updateReaderCounter();
+ }else goToReaderPage(target);
+ refreshHighlights();
+ searchStatus((searchActive+1)+' / '+searchResults.length+' kết quả · Trang '+(target+1)+(searchRunning?' · Đang tìm…':''));
+}
+async function runSearch(){
+ const term=normalizeQuery($('reader-search-input').value);
+ clearSearch();if(!term)return;
+ searchTerm=term;const generation=searchGeneration;
+ const list=pages.slice();searchRunning=true;
+ let textPages=0,errors=0;
+ for(let i=0;i<list.length;i++){
+  if(generation!==searchGeneration)return;
+  const p=list[i];searchStatus('Đang tìm '+(i+1)+'/'+list.length+' trang · '+searchResults.length+' kết quả');
+  if(p.source){
+   try{
+    const src=sources.get(p.source);if(!src)continue;
+    const doc=await getPreview(src),page=await doc.getPage(p.index+1),content=await page.getTextContent();
+    if(generation!==searchGeneration)return;
+    if(content.items.some(item=>typeof item.str==='string'&&item.str.trim()))textPages++;
+    const viewport=page.getViewport({scale:1,rotation:(page.rotate+p.rotation+360)%360});
+    const matches=findTextMatches(content.items,term);
+    const pageResults=matches.map(segments=>({pageId:p.id,polygons:segments.map(seg=>highlightPolygon(seg,viewport,content.styles)).filter(Boolean)}));
+    if(pageResults.length){
+     searchByPage.set(p.id,pageResults);searchResults.push(...pageResults);
+     const slot=readerSlots.find(s=>s.p.id===p.id);if(slot?.state==='ready')paintHighlights(slot);
+     if(searchActive<0)goToResult(0);
+    }
+   }catch(e){errors++}
+  }
+  if(i%4===3)await new Promise(resolve=>setTimeout(resolve,0));
+ }
+ if(generation!==searchGeneration)return;
+ searchRunning=false;
+ if(searchResults.length)searchStatus((searchActive+1)+' / '+searchResults.length+' kết quả'+(errors?' · '+errors+' trang lỗi':''));
+ else if(errors)searchStatus('Không tìm thấy · '+errors+' trang không đọc được chữ');
+ else if(!textPages)searchStatus('PDF không có lớp chữ. Tài liệu scan cần OCR.');
+ else searchStatus('Không tìm thấy "'+$('reader-search-input').value.trim()+'"');
+}
+$('reader-search-toggle').onclick=()=>{$('reader-search-panel').hidden?openSearch():closeSearch()};
+$('reader-search-close').onclick=()=>closeSearch();
+$('reader-search-form').onsubmit=e=>{e.preventDefault();$('reader-search-input').blur();runSearch()};
+$('reader-search-input').oninput=()=>{clearSearch();if($('reader-search-input').value.trim())searchTimer=setTimeout(runSearch,350)};
+$('search-prev').onclick=()=>goToResult(searchActive-1);
+$('search-next').onclick=()=>goToResult(searchActive+1);
+window.addEventListener('resize',()=>{clearTimeout(readerResizeTimer);readerResizeTimer=setTimeout(()=>{if(view==='reader'&&!pinch&&readerSlots.length&&Math.abs(readerSlots[0].width-readerWidth())>3)renderReader(anchorFromScroll())},120)});
+window.addEventListener('keydown',e=>{if(view==='reader'&&e.key==='Escape'&&!$('modal').open){if(!$('reader-search-panel').hidden)closeSearch();else setView('pages')}if(view==='reader'&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'){e.preventDefault();openSearch()}});
 async function importFiles(files){if(busy||!files.length)return;setBusy(true);let failures=[],added=0;
  for(const f of files){try{if(f.size>150*1024*1024)throw new Error('File quá 150 MB. Hãy chia nhỏ trước.');const bytes=new Uint8Array(await f.arrayBuffer());const doc=await lib.PDFDocument.load(bytes,{updateMetadata:false});const key=uid();sources.set(key,{name:f.name,bytes,doc,size:f.size});for(let i=0;i<doc.getPageCount();i++)pages.push({id:uid(),source:key,index:i,rotation:0});added++}catch(e){failures.push(f.name+': '+(/encrypt|password/i.test(e.message)?'PDF có mật khẩu hoặc mã hóa, chưa hỗ trợ.':e.message))}}
  setBusy(false);render();if(added){toast('Đã thêm '+added+' tệp PDF');if(view!=='reader')$('workspace').scrollIntoView({behavior:'smooth',block:'nearest'})}if(failures.length){modal('Không thể mở một số file',failures.join(' · '),[{label:'Đóng',primary:true}])}
