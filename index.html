@@ -5,8 +5,8 @@
 <meta name="theme-color" content="#f4f5f8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="description" content="Đọc và chỉnh sửa PDF ngay trên thiết bị."><title>MyPDF – Zero Cost</title>
 <link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><link rel="icon" href="./icon-192.png">
-<link rel="stylesheet" href="./style.css?v=120">
-<script src="./vendor/pdf-lib.js" defer></script><script type="module" src="./app.js?v=120"></script>
+<link rel="stylesheet" href="./style.css?v=130">
+<script src="./vendor/pdf-lib.js" defer></script><script type="module" src="./app.js?v=130"></script>
 </head>
 <body>
 <header class="top"><a class="brand" href="./"><span class="brand-icon"><svg viewBox="0 0 32 32" fill="none"><path d="M9 4h10l6 6v18H9z" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M19 4v7h6M13 17h8m-8 5h6" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg></span><span>MyPDF<span class="brand-sub">ZERO COST</span></span></a><div class="top-actions"><span class="privacy"><span class="dot"></span> Riêng tư trên thiết bị</span><button class="icon-btn" id="theme" aria-label="Đổi giao diện" title="Đổi giao diện"><span data-icon="moon"></span></button><button class="icon-btn" id="install" title="Cài ứng dụng" aria-label="Cài ứng dụng"><span data-icon="phone"></span></button></div></header>
@@ -19,6 +19,7 @@
 <button class="tool" data-action="split"><span class="tool-icon amber" data-icon="scissors"></span><span><strong>Tách PDF</strong><small>Xuất trang đã chọn</small></span></button>
 <button class="tool" data-action="edit"><span class="tool-icon blue" data-icon="grid"></span><span><strong>Chỉnh sửa trang</strong><small>Xoay, xóa, sắp xếp</small></span></button>
 <button class="tool annotation-tool" data-action="annotate"><span class="tool-icon violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m4 17 5-1L20 5l-4-4L5 12l-1 5Zm9-13 4 4M3 21h18"/></svg></span><span><strong>Ký &amp; đóng dấu</strong><small>Chữ, chữ ký, dấu ảnh</small></span></button>
+<button class="tool" data-action="compress"><span class="tool-icon green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M3 3l7 7m0-5v5H5m16 11-7-7m0 5v-5h5M21 3l-7 7m0-5v5h5M3 21l7-7m0 5v-5H5"/></svg></span><span><strong>Nén PDF</strong><small>Giảm dung lượng tệp</small></span></button>
 </section>
 <div class="workspace-title"><h2>Không gian làm việc</h2><span id="count">0 trang</span></div>
 <section class="workspace" id="workspace">
@@ -74,4 +75,24 @@
 <input type="file" id="file-input" accept="application/pdf,.pdf" multiple hidden>
 <div class="toast" id="toast" role="status" hidden></div>
 <dialog id="modal"><form method="dialog"><div class="section-head"><h2 id="modal-title"></h2><button class="icon-btn" value="cancel" aria-label="Đóng">×</button></div><div id="modal-body"></div><div id="modal-actions"></div></form></dialog>
+<section id="compress-panel" class="compress-panel" hidden role="region" aria-label="Nén PDF">
+<header class="compress-header"><button id="compress-close" class="secondary"><span data-icon="left"></span> Quay lại</button><strong>Nén PDF</strong><span class="compress-version">V1.3</span></header>
+<div class="compress-content">
+<h2>Giảm dung lượng PDF</h2><p class="muted">Chọn mức chất lượng phù hợp. Tất cả xử lý ngay trên thiết bị.</p>
+<div class="compress-card"><h3>Tài liệu cần nén</h3><p id="compress-source" class="compress-source">Chưa chọn PDF</p><div class="compress-pickers"><label class="secondary compress-pick"><span data-icon="file"></span> Chọn PDF<input id="compress-file" type="file" accept="application/pdf,.pdf"></label><button id="compress-workspace" class="secondary">Dùng PDF đang mở</button></div></div>
+<fieldset class="compress-card"><legend>Phương thức</legend>
+<label class="compress-option"><input type="radio" name="compress-mode" id="compress-preserve" checked><span><strong>Giữ lớp văn bản</strong><small>Tối ưu ảnh JPEG, phù hợp hợp đồng và tài liệu có thể tìm kiếm.</small></span></label>
+<label class="compress-option"><input type="radio" name="compress-mode" id="compress-raster"><span><strong>Chuyển trang thành ảnh</strong><small>Phù hợp tài liệu scan, ưu tiên giảm dung lượng.</small></span></label>
+<p id="compress-raster-warning" class="compress-warning" hidden>Mất lớp chữ tìm kiếm, liên kết, biểu mẫu và các dữ liệu tương tác; chữ chỉ còn là ảnh.</p>
+</fieldset>
+<fieldset class="compress-card"><legend>Mức nén</legend><div class="compress-levels">
+<label><input type="radio" name="compress-level" value="light"><strong>Nhẹ</strong><small>Ưu tiên độ nét</small></label>
+<label><input id="compress-balanced" type="radio" name="compress-level" value="balanced" checked><strong>Cân bằng</strong><small>Khuyên dùng</small></label>
+<label><input type="radio" name="compress-level" value="strong"><strong>Mạnh</strong><small>Ưu tiên nhẹ</small></label>
+</div></fieldset>
+<p class="compress-note">Nén có thể giảm độ nét ảnh. Chữ ký số có thể mất hiệu lực nếu PDF bị thay đổi. File gốc không bị ghi đè.</p>
+<div class="compress-buttons"><button id="compress-start" class="primary">Bắt đầu nén</button><button id="compress-cancel" class="secondary" hidden>Hủy nén</button></div>
+<progress id="compress-progress" max="100" value="0" hidden></progress><p id="compress-status" role="status" aria-live="polite"></p>
+<div class="compress-card" id="compress-result" hidden><h3>Kết quả nén</h3><div class="compress-stats"><div><small>Trước</small><strong id="compress-before"></strong></div><span>→</span><div><small>Sau</small><strong id="compress-after"></strong></div></div><strong id="compress-saving"></strong><p id="compress-result-detail" class="muted"></p><button id="compress-output" class="primary"><span data-icon="download"></span> Xuất PDF</button></div>
+</div></section>
 </body></html>
