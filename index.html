@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f4f5f8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="description" content="Đọc và chỉnh sửa PDF ngay trên thiết bị."><title>MyPDF – Zero Cost</title>
+<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><link rel="icon" href="./icon-192.png">
+<link rel="stylesheet" href="./style.css">
+<script src="./vendor/pdf-lib.js" defer></script><script type="module" src="./app.js"></script>
+</head>
+<body>
+<header class="top"><a class="brand" href="./"><span class="brand-icon"><svg viewBox="0 0 32 32" fill="none"><path d="M9 4h10l6 6v18H9z" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M19 4v7h6M13 17h8m-8 5h6" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg></span><span>MyPDF<span class="brand-sub">ZERO COST</span></span></a><div class="top-actions"><span class="privacy"><span class="dot"></span> Riêng tư trên thiết bị</span><button class="icon-btn" id="theme" aria-label="Đổi giao diện" title="Đổi giao diện"><span data-icon="moon"></span></button><button class="icon-btn" id="install" title="Cài ứng dụng" aria-label="Cài ứng dụng"><span data-icon="phone"></span></button></div></header>
+<main>
+<section class="intro"><div><p class="eyebrow">KHÔNG GIAN TÀI LIỆU</p><h1>PDF của bạn.<br class="mobile-break"> Toàn quyền kiểm soát.</h1><p>Đọc, gộp, tách và chỉnh sửa trang PDF ngay trên thiết bị.</p></div><button class="primary" id="import-main"><span data-icon="plus"></span> Thêm PDF</button></section>
+<section class="tools-grid" aria-label="Công cụ PDF">
+<button class="tool" data-action="open"><span class="tool-icon red" data-icon="file"></span><span><strong>Đọc PDF</strong><small>Mở và xem tài liệu</small></span></button>
+<button class="tool" data-action="merge"><span class="tool-icon purple" data-icon="layers"></span><span><strong>Gộp PDF</strong><small>Kết hợp nhiều file</small></span></button>
+<button class="tool" data-action="split"><span class="tool-icon amber" data-icon="scissors"></span><span><strong>Tách PDF</strong><small>Xuất trang đã chọn</small></span></button>
+<button class="tool" data-action="edit"><span class="tool-icon blue" data-icon="grid"></span><span><strong>Chỉnh sửa trang</strong><small>Xoay, xóa, sắp xếp</small></span></button>
+</section>
+<div class="workspace-title"><h2>Không gian làm việc</h2><span id="count">0 trang</span></div>
+<section class="workspace" id="workspace">
+<aside class="sidebar"><div class="section-head"><h3>Tệp nguồn</h3><button class="small-icon" id="add-file" title="Thêm PDF" aria-label="Thêm PDF"><span data-icon="plus"></span></button></div><div id="files" class="files"><p class="muted">Chưa có tài liệu</p></div><button class="text-btn" id="blank"><span data-icon="plus"></span> Thêm trang trắng</button><hr><div class="help"><span data-icon="shield"></span><div><strong>Không tải file lên mạng</strong><p>File chỉ tồn tại trong phiên làm việc. Hãy xuất bản sao trước khi đóng ứng dụng.</p></div></div></aside>
+<div class="content">
+<div id="empty" class="empty"><div class="empty-art"><span data-icon="file"></span></div><h2>Bắt đầu với một file PDF</h2><p>Chọn file từ thiết bị hoặc kéo thả vào đây.</p><button class="primary" id="choose"><span data-icon="upload"></span> Chọn tệp PDF</button><button class="text-btn" id="demo">Thử tài liệu mẫu</button></div>
+<div id="editor" hidden>
+<div class="editor-bar"><div class="view-tabs"><button class="tab active" id="pages-tab"><span data-icon="grid"></span> Trang</button><button class="tab" id="reader-tab"><span data-icon="book"></span> Đọc</button></div><button class="secondary" id="export-all"><span data-icon="download"></span> Xuất PDF</button></div>
+<div id="page-mode"><div class="selection-row"><label><input type="checkbox" id="select-all"> Chọn tất cả</label><span id="selected-count">0 đã chọn</span></div>
+<div class="edit-controls"><button id="left" title="Di chuyển trang lên trước"><span data-icon="left"></span> Trước</button><button id="right" title="Di chuyển trang ra sau"><span data-icon="right"></span> Sau</button><button id="rotate"><span data-icon="rotate"></span> Xoay</button><button id="remove" class="danger"><span data-icon="trash"></span> Xóa</button><button id="extract"><span data-icon="scissors"></span> Tách</button></div>
+<div class="pages" id="pages"></div><p class="hint">Chạm vào trang để chọn. Dùng nút Trước / Sau hoặc kéo thả để sắp xếp.</p></div>
+<div id="reader-mode" hidden><div class="reader-controls"><button id="prev" class="secondary"><span data-icon="left"></span></button><span id="reader-count"></span><button id="next" class="secondary"><span data-icon="right"></span></button><label>Zoom <select id="zoom"><option value="1">Vừa trang</option><option value="1.5">150%</option><option value="2">200%</option></select></label></div><div class="canvas-wrap" id="reader-canvas"></div></div>
+</div></div>
+</section>
+<footer><div><span data-icon="shield"></span> Không tài khoản · Không quảng cáo · Không watermark</div><span id="offline">Đang kiểm tra offline…</span></footer>
+</main>
+<input type="file" id="file-input" accept="application/pdf,.pdf" multiple hidden>
+<div class="toast" id="toast" role="status" hidden></div>
+<dialog id="modal"><form method="dialog"><div class="section-head"><h2 id="modal-title"></h2><button class="icon-btn" value="cancel" aria-label="Đóng">×</button></div><div id="modal-body"></div><div id="modal-actions"></div></form></dialog>
+</body></html>
