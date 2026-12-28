@@ -1,6 +1,7 @@
 import * as pdfjs from './vendor/pdf.min.mjs';
 import {buildPDF,moveSelected} from './engine.js';
 import {normalizeQuery,findTextMatches,highlightPolygon,clampZoom,pinchZoom} from './reader-tools.js?v=103';
+import {createScanner} from './scanner.js?v=110';
 pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.min.mjs',import.meta.url).href;
 const $=id=>document.getElementById(id),lib=globalThis.PDFLib;
 const icons={moon:'<path d="M20.9 13.4A9 9 0 0 1 10.6 3.1 9 9 0 1 0 20.9 13.4Z"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',phone:'<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/>',plus:'<path d="M12 5v14M5 12h14"/>',file:'<path d="M6 2h8l6 6v14H6z M14 2v6h6 M9 13h8m-8 4h6"/>',layers:'<path d="M12 3 3 8l9 5 9-5-9-5ZM3 12l9 5 9-5M3 16l9 5 9-5"/>',scissors:'<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="m8 8 13 13M8 16 21 3"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',shield:'<path d="m12 2 8 4v6c0 5-8 10-8 10s-8-5-8-10V6l8-4Z"/><path d="m8 12 3 3 5-6"/>',upload:'<path d="M12 16V3m-5 5 5-5 5 5M4 16v5h16v-5"/>',download:'<path d="M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5"/>',book:'<path d="M12 5C9 3 6 3 3 4v16c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1Zm0 0v16"/>',left:'<path d="m15 5-7 7 7 7"/>',right:'<path d="m9 5 7 7-7 7"/>',rotate:'<path d="M4 12a8 8 0 1 1 2 5.5M4 4v8h8"/>',trash:'<path d="M3 6h18M9 6V3h6v3m3 0-1 15H7L6 6m4 4v7m4-7v7"/>'};
@@ -302,7 +303,20 @@ async function prepareExport(items,defaultName){if(busy||!items.length)return;se
  modal('Xuất PDF',content,buttons);
  }catch(e){modal('Xuất PDF thất bại',e.message,[{label:'Đóng',primary:true}])}finally{setBusy(false)}}
 $('export-all').onclick=()=>prepareExport(pages,'MyPDF-ket-qua.pdf');$('extract').onclick=()=>prepareExport(pages.filter(p=>selected.has(p.id)),'MyPDF-tach-trang.pdf');
-document.querySelectorAll('.tool').forEach(b=>b.onclick=()=>{const a=b.dataset.action;if(a==='merge'){setView('pages');pick();return}if(!pages.length){if(a==='open')setView('reader');pick();return}if(a==='open')setView('reader');else{setView('pages');if(a==='split')toast('Chọn các trang cần tách rồi bấm Tách.')} if(view!=='reader')$('workspace').scrollIntoView({behavior:'smooth'})});
+// The scanner exports a local PDF independent of other open PDF documents.
+const scanner=createScanner({PDFLib:lib,toast,onPDF:(file,pageCount,discard)=>{
+ const content=document.createElement('div'),desc=document.createElement('p'),name=document.createElement('input');
+ desc.textContent=pageCount+' trang · '+(file.size/1024).toFixed(1)+' KB. Chọn tải xuống, chia sẻ hoặc thêm vào phiên chỉnh sửa.';name.type='text';name.value=file.name;name.setAttribute('aria-label','Tên PDF scan');content.append(desc,name);
+ const filename=()=>((name.value.trim()||'MyPDF-scan').replace(/[\\/:*?"<>|]/g,'_').replace(/\.pdf$/i,'')+'.pdf');
+ const newFile=()=>new File([file],filename(),{type:'application/pdf'});
+ const actions=[
+  {label:'Mở trong MyPDF',action:()=>{const f=newFile();discard();setView('pages');importFiles([f]);}},
+  {label:'Tải xuống',primary:true,action:()=>{const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=filename();document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);toast('Đã gửi yêu cầu tải PDF scan');}}
+ ];
+ if(navigator.share&&navigator.canShare)actions.splice(1,0,{label:'Chia sẻ / Lưu vào Tệp',action:()=>{const f=newFile();if(!navigator.canShare({files:[f]})){toast('Thiết bị không hỗ trợ chia sẻ. Hãy tải xuống.');return false;}navigator.share({files:[f],title:f.name}).catch(e=>{if(e.name!=='AbortError')toast('Không chia sẻ được PDF. Hãy tải xuống.');});return false;}});
+ modal('PDF scan đã sẵn sàng',content,actions);
+}});
+document.querySelectorAll('.tool').forEach(b=>b.onclick=()=>{const a=b.dataset.action;if(a==='scan'){scanner.open();return;}if(a==='merge'){setView('pages');pick();return}if(!pages.length){if(a==='open')setView('reader');pick();return}if(a==='open')setView('reader');else{setView('pages');if(a==='split')toast('Chọn các trang cần tách rồi bấm Tách.')} if(view!=='reader')$('workspace').scrollIntoView({behavior:'smooth'})});
 const workspace=$('workspace');workspace.ondragover=e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();workspace.classList.add('dragover')}};workspace.ondragleave=e=>{if(!workspace.contains(e.relatedTarget))workspace.classList.remove('dragover')};workspace.ondrop=e=>{workspace.classList.remove('dragover');if(e.dataTransfer.files.length){e.preventDefault();importFiles([...e.dataTransfer.files])}};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e});
 $('install').onclick=()=>{if(installPrompt){installPrompt.prompt();return}const body=document.createElement('div');body.innerHTML='<p>Trên iPhone, mở địa chỉ app bằng Safari.</p><ol><li>Chạm nút Chia sẻ.</li><li>Chọn Thêm vào màn hình chính.</li><li>Bật Mở dưới dạng ứng dụng web nếu có, rồi chạm Thêm.</li></ol><p>Đợi trạng thái “Sẵn sàng offline” trước khi tắt mạng. File đang làm không tự lưu; hãy xuất PDF trước khi đóng.</p>';modal('Cài MyPDF',body,[{label:'Đã hiểu',primary:true}])};

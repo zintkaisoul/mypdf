@@ -5,14 +5,15 @@
 <meta name="theme-color" content="#f4f5f8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="description" content="Đọc và chỉnh sửa PDF ngay trên thiết bị."><title>MyPDF – Zero Cost</title>
 <link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><link rel="icon" href="./icon-192.png">
-<link rel="stylesheet" href="./style.css?v=103">
-<script src="./vendor/pdf-lib.js" defer></script><script type="module" src="./app.js?v=103"></script>
+<link rel="stylesheet" href="./style.css?v=110">
+<script src="./vendor/pdf-lib.js" defer></script><script type="module" src="./app.js?v=110"></script>
 </head>
 <body>
 <header class="top"><a class="brand" href="./"><span class="brand-icon"><svg viewBox="0 0 32 32" fill="none"><path d="M9 4h10l6 6v18H9z" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M19 4v7h6M13 17h8m-8 5h6" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg></span><span>MyPDF<span class="brand-sub">ZERO COST</span></span></a><div class="top-actions"><span class="privacy"><span class="dot"></span> Riêng tư trên thiết bị</span><button class="icon-btn" id="theme" aria-label="Đổi giao diện" title="Đổi giao diện"><span data-icon="moon"></span></button><button class="icon-btn" id="install" title="Cài ứng dụng" aria-label="Cài ứng dụng"><span data-icon="phone"></span></button></div></header>
 <main>
-<section class="intro"><div><p class="eyebrow">KHÔNG GIAN TÀI LIỆU</p><h1>PDF của bạn.<br class="mobile-break"> Toàn quyền kiểm soát.</h1><p>Đọc, gộp, tách và chỉnh sửa trang PDF ngay trên thiết bị.</p></div><button class="primary" id="import-main"><span data-icon="plus"></span> Thêm PDF</button></section>
+<section class="intro"><div><p class="eyebrow">KHÔNG GIAN TÀI LIỆU</p><h1>PDF của bạn.<br class="mobile-break"> Toàn quyền kiểm soát.</h1><p>Scan, đọc, gộp, tách và chỉnh sửa PDF ngay trên thiết bị.</p></div><button class="primary" id="import-main"><span data-icon="plus"></span> Thêm PDF</button></section>
 <section class="tools-grid" aria-label="Công cụ PDF">
+<button class="tool scan-tool" data-action="scan"><span class="tool-icon green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M7 9h10v6H7z"/></svg></span><span><strong>Scan tài liệu</strong><small>Chụp và tạo PDF</small></span></button>
 <button class="tool" data-action="open"><span class="tool-icon red" data-icon="file"></span><span><strong>Đọc PDF</strong><small>Mở và xem tài liệu</small></span></button>
 <button class="tool" data-action="merge"><span class="tool-icon purple" data-icon="layers"></span><span><strong>Gộp PDF</strong><small>Kết hợp nhiều file</small></span></button>
 <button class="tool" data-action="split"><span class="tool-icon amber" data-icon="scissors"></span><span><strong>Tách PDF</strong><small>Xuất trang đã chọn</small></span></button>
@@ -41,6 +42,26 @@
 </section>
 <footer><div><span data-icon="shield"></span> Không tài khoản · Không quảng cáo · Không watermark</div><span id="offline">Đang kiểm tra offline…</span></footer>
 </main>
+<section id="scanner" class="scanner" role="region" aria-label="Scan tài liệu" hidden>
+<header class="scanner-header"><button id="scan-close" class="secondary"><span data-icon="left"></span> Đóng</button><div class="scan-header-title"><strong>Scan tài liệu</strong><small id="scan-count">0 trang</small></div><button id="scan-finish" class="primary" disabled><span data-icon="download"></span> Tạo PDF</button></header>
+<div id="scan-review" class="scanner-body">
+  <div class="scan-actions"><button id="scan-camera" class="primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 6h4l2-3h6l2 3h4v15H3z"/><circle cx="12" cy="13" r="4"/></svg> Mở camera</button><button id="scan-native" class="secondary"><span data-icon="phone"></span> Camera hệ thống</button><button id="scan-gallery" class="secondary"><span data-icon="upload"></span> Chọn ảnh</button></div>
+  <p id="scan-message" class="scan-message" role="status">Chụp từng trang hoặc chọn nhiều ảnh có sẵn. Ảnh chỉ được xử lý trên thiết bị.</p>
+  <div id="scan-empty" class="scan-empty"><svg viewBox="0 0 100 100" fill="none" aria-hidden="true"><rect x="24" y="20" width="52" height="64" rx="4" fill="#fff" stroke="#a0a9b8" stroke-width="2"/><path d="M34 37h32m-32 11h32m-32 11h24" stroke="#a0a9b8" stroke-width="3"/><path d="M9 25V9h16m50 0h16v16M9 75v16h16m66-16v16H75" stroke="#c73537" stroke-width="3" stroke-linecap="round"/></svg><h2>Chưa có trang scan</h2><p>Đặt giấy trên nền tương phản, đủ sáng và thấy rõ bốn góc.</p></div>
+  <div class="scan-page-list" id="scan-pages"></div>
+  <div class="scan-options"><label>Khổ PDF <select id="scan-paper"><option value="a4">A4 tự xoay</option><option value="image">Theo tỷ lệ ảnh</option></select></label><label>Chất lượng <select id="scan-quality"><option value="standard">Tiêu chuẩn</option><option value="high">Cao</option><option value="small">Dung lượng nhỏ</option></select></label></div>
+</div>
+<div id="scan-live" class="scanner-body" hidden><div class="scan-live-frame"><video id="scan-video" autoplay muted playsinline></video><svg id="scan-live-outline" viewBox="0 0 1 1" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><polygon id="scan-live-polygon" points="" fill="#45d68a30" stroke="#38e589" stroke-width="3" vector-effect="non-scaling-stroke"/></svg></div><p id="scan-live-status" class="scan-message" role="status">Đang mở camera…</p><div class="scan-live-actions"><button id="scan-back-camera" class="secondary">Hủy</button><button id="scan-snap" class="scan-shutter" aria-label="Chụp trang" disabled><span></span></button><button id="scan-live-native" class="secondary">Camera hệ thống</button></div></div>
+<div id="scan-edit" class="scanner-body" hidden>
+  <div class="scan-edit-heading"><h2>Chỉnh bốn góc</h2><p id="scan-detect-status" role="status">Kéo các điểm tròn đến đúng góc của tờ giấy.</p></div>
+  <div class="scan-crop-stage" id="scan-crop-stage"><div id="scan-preview"></div><svg class="scan-crop-outline" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"><path id="scan-shade" fill="#11182780" fill-rule="evenodd"/><polygon id="scan-crop-polygon" fill="none" stroke="#43f6a1" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><button class="crop-handle" data-corner="0" aria-label="Góc trên trái" type="button"></button><button class="crop-handle" data-corner="1" aria-label="Góc trên phải" type="button"></button><button class="crop-handle" data-corner="2" aria-label="Góc dưới phải" type="button"></button><button class="crop-handle" data-corner="3" aria-label="Góc dưới trái" type="button"></button></div>
+  <div class="scan-crop-actions"><button id="scan-auto" class="secondary">Tự nhận diện</button><button id="scan-full" class="secondary">Cả ảnh</button><button id="scan-rotate-image" class="secondary"><span data-icon="rotate"></span> Xoay ảnh</button></div>
+  <label class="scan-filter-label">Bộ lọc <select id="scan-filter"><option value="color">Màu gốc</option><option value="enhance">Tăng tương phản</option><option value="gray">Ảnh xám</option><option value="bw">Đen trắng</option></select></label>
+  <div class="scan-preview-result" id="scan-result-preview" hidden><img id="scan-result-img" alt="Ảnh sau khi chỉnh phối cảnh"></div>
+  <div class="scan-edit-actions"><button id="scan-skip" class="secondary">Bỏ ảnh</button><button id="scan-test-crop" class="secondary">Xem thử</button><button id="scan-add-page" class="primary">Lưu trang</button></div><p class="scan-message" id="scan-queue-status"></p>
+</div>
+<input type="file" id="scan-camera-file" accept="image/*" capture="environment" hidden><input type="file" id="scan-gallery-file" accept="image/*" multiple hidden>
+</section>
 <input type="file" id="file-input" accept="application/pdf,.pdf" multiple hidden>
 <div class="toast" id="toast" role="status" hidden></div>
 <dialog id="modal"><form method="dialog"><div class="section-head"><h2 id="modal-title"></h2><button class="icon-btn" value="cancel" aria-label="Đóng">×</button></div><div id="modal-body"></div><div id="modal-actions"></div></form></dialog>
