@@ -2,6 +2,7 @@ import * as pdfjs from './vendor/pdf.min.mjs';
 import {buildPDF,moveSelected} from './engine.js?v=120';
 import {normalizeQuery,findTextMatches,highlightPolygon,clampZoom,pinchZoom} from './reader-tools.js?v=103';
 import {createScanner} from './scanner.js?v=110';
+import {createDocumentManager} from './documents.js?v=160';
 import {createConverter} from './converter.js?v=150';
 import {createCompressor} from './compressor.js?v=130';
 import {createAnnotationEditor} from './annotations.js?v=120';
@@ -27,6 +28,12 @@ function modal(title,body,buttons=[]){
  $('modal-title').textContent=title;$('modal-body').replaceChildren();typeof body==='string'?$('modal-body').append(Object.assign(document.createElement('p'),{textContent:body})):$('modal-body').append(body);
  $('modal-actions').replaceChildren();for(const b of buttons){let el=document.createElement('button');el.type='button';el.className=b.primary?'primary':'secondary';el.textContent=b.label;el.onclick=()=>{if(b.action?.()!==false)$('modal').close()};$('modal-actions').append(el)}if(!$('modal').open)$('modal').showModal();
 }
+function saveLibraryAction(fileFn,pageCount){return {label:'Lưu vào kho MyPDF',action:()=>{
+ const btn=[...$('modal-actions').children].find(b=>b.textContent==='Lưu vào kho MyPDF');if(btn){btn.disabled=true;btn.textContent='Đang lưu…'}
+ let file;try{file=fileFn()}catch(e){if(btn){btn.disabled=false;btn.textContent='Lưu vào kho MyPDF'}toast(e.message);return false}
+ documentManager.saveExternal(file,pageCount).then(()=>{if(btn?.isConnected){btn.textContent='Đã lưu vào kho';btn.disabled=true}else toast('Đã lưu vào kho MyPDF')}).catch(e=>{if(btn?.isConnected){btn.textContent='Lưu vào kho MyPDF';btn.disabled=false;const p=document.createElement('p');p.textContent='Không lưu được: '+(e.message||e);$('modal-body').append(p)}else toast('Không lưu được: '+(e.message||e))});
+ return false;
+}}}
 function confirmAction(title,msg,fn){modal(title,msg,[{label:'Hủy'},{label:'Xác nhận',primary:true,action:fn}])}
 function sourceLabel(p){return p.source?sources.get(p.source)?.name||'PDF':'Trang trắng'}
 function renderFiles(){
@@ -305,6 +312,7 @@ async function prepareExport(items,defaultName){if(busy||!items.length)return;se
  const filename=()=>((name.value.trim()||'MyPDF').replace(/[\\/:*?"<>|]/g,'_').replace(/\.pdf$/i,'')+'.pdf');
  const buttons=[{label:'Tải xuống',primary:true,action:()=>{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename();document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);toast('Đã gửi yêu cầu tải PDF')}}];
  if(navigator.share&&navigator.canShare){buttons.unshift({label:'Chia sẻ / Lưu vào Tệp',action:()=>{const file=new File([blob],filename(),{type:'application/pdf'});if(!navigator.canShare({files:[file]})){toast('Thiết bị không hỗ trợ chia sẻ file; hãy tải xuống.');return false}navigator.share({files:[file],title:file.name}).catch(err=>{if(err.name!=='AbortError')toast('Không thể chia sẻ. Hãy dùng tải xuống.')});return false}})}
+ buttons.unshift(saveLibraryAction(()=>new File([blob],filename(),{type:'application/pdf'}),items.length));
  modal('Xuất PDF',content,buttons);
  }catch(e){modal('Xuất PDF thất bại',e.message,[{label:'Đóng',primary:true}])}finally{setBusy(false)}}
 $('export-all').onclick=()=>prepareExport(pages,'MyPDF-ket-qua.pdf');$('extract').onclick=()=>prepareExport(pages.filter(p=>selected.has(p.id)),'MyPDF-tach-trang.pdf');
@@ -319,6 +327,7 @@ const scanner=createScanner({PDFLib:lib,toast,onPDF:(file,pageCount,discard)=>{
   {label:'Tải xuống',primary:true,action:()=>{const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=filename();document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);toast('Đã gửi yêu cầu tải PDF scan');}}
  ];
  if(navigator.share&&navigator.canShare)actions.splice(1,0,{label:'Chia sẻ / Lưu vào Tệp',action:()=>{const f=newFile();if(!navigator.canShare({files:[f]})){toast('Thiết bị không hỗ trợ chia sẻ. Hãy tải xuống.');return false;}navigator.share({files:[f],title:f.name}).catch(e=>{if(e.name!=='AbortError')toast('Không chia sẻ được PDF. Hãy tải xuống.');});return false;}});
+ actions.unshift(saveLibraryAction(newFile,pageCount));
  modal('PDF scan đã sẵn sàng',content,actions);
 }});
 const annotationEditor=createAnnotationEditor({getPages:()=>pages,getSource:key=>sources.get(key),draw,modal,toast,onChange:render});
@@ -338,14 +347,18 @@ function exportToolPDF(file,pageCount,hide,title){
   {label:'Tải xuống',primary:true,action:()=>{const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=filename();document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);toast('Đã gửi yêu cầu tải PDF');}}
  ];
  if(navigator.share&&navigator.canShare)actions.splice(1,0,{label:'Chia sẻ / Lưu vào Tệp',action:()=>{const f=newFile();if(!navigator.canShare({files:[f]})){toast('Thiết bị không hỗ trợ chia sẻ. Hãy tải xuống.');return false;}navigator.share({files:[f],title:f.name}).catch(e=>{if(e.name!=='AbortError')toast('Không chia sẻ được PDF. Hãy tải xuống.');});return false;}});
+ actions.unshift(saveLibraryAction(newFile,pageCount));
  modal(title,content,actions);
 }
 const compressor=createCompressor({PDFLib:lib,pdfjs,toast,hasWorkspace:()=>pages.length>0,getWorkspace:getWorkspacePDF,onPDF:(f,n)=>exportToolPDF(f,n,()=>compressor.hide(),'Xuất PDF đã nén')});
 const converter=createConverter({PDFLib:lib,pdfjs,toast,hasWorkspace:()=>pages.length>0,getWorkspace:getWorkspacePDF,onPDF:(f,n)=>exportToolPDF(f,n,()=>converter.hide(),'Xuất PDF từ ảnh')});
+const documentManager=createDocumentManager({PDFLib:lib,toast,modal,hasWorkspace:()=>pages.length>0,getWorkspace:getWorkspacePDF,onOpen:async file=>{
+ const empty=pages.length===0;setView('pages');await importFiles([file]);if(empty&&pages.length)setView('reader',0);
+}});
 function annotateSelected(){const chosen=pages.findIndex(p=>selected.has(p.id));annotationEditor.open(chosen>=0?chosen:Math.max(0,readerIndex));}
 $('annotate-page').onclick=annotateSelected;
 $('reader-annotate').onclick=()=>annotationEditor.open(readerIndex);
-document.querySelectorAll('.tool').forEach(b=>b.onclick=()=>{const a=b.dataset.action;if(a==='convert'){converter.open();return;}if(a==='compress'){compressor.open();return;}if(a==='scan'){scanner.open();return;}if(a==='annotate'){if(!pages.length){toast('Chọn một PDF rồi mở Ký & đóng dấu.');pick();}else annotateSelected();return;}if(a==='merge'){setView('pages');pick();return}if(!pages.length){if(a==='open')setView('reader');pick();return}if(a==='open')setView('reader');else{setView('pages');if(a==='split')toast('Chọn các trang cần tách rồi bấm Tách.')} if(view!=='reader')$('workspace').scrollIntoView({behavior:'smooth'})});
+document.querySelectorAll('.tool').forEach(b=>b.onclick=()=>{const a=b.dataset.action;if(a==='documents'){documentManager.open();return;}if(a==='convert'){converter.open();return;}if(a==='compress'){compressor.open();return;}if(a==='scan'){scanner.open();return;}if(a==='annotate'){if(!pages.length){toast('Chọn một PDF rồi mở Ký & đóng dấu.');pick();}else annotateSelected();return;}if(a==='merge'){setView('pages');pick();return}if(!pages.length){if(a==='open')setView('reader');pick();return}if(a==='open')setView('reader');else{setView('pages');if(a==='split')toast('Chọn các trang cần tách rồi bấm Tách.')} if(view!=='reader')$('workspace').scrollIntoView({behavior:'smooth'})});
 const workspace=$('workspace');workspace.ondragover=e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();workspace.classList.add('dragover')}};workspace.ondragleave=e=>{if(!workspace.contains(e.relatedTarget))workspace.classList.remove('dragover')};workspace.ondrop=e=>{workspace.classList.remove('dragover');if(e.dataTransfer.files.length){e.preventDefault();importFiles([...e.dataTransfer.files])}};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e});
 $('install').onclick=()=>{if(installPrompt){installPrompt.prompt();return}const body=document.createElement('div');body.innerHTML='<p>Trên iPhone, mở địa chỉ app bằng Safari.</p><ol><li>Chạm nút Chia sẻ.</li><li>Chọn Thêm vào màn hình chính.</li><li>Bật Mở dưới dạng ứng dụng web nếu có, rồi chạm Thêm.</li></ol><p>Đợi trạng thái “Sẵn sàng offline” trước khi tắt mạng. File đang làm không tự lưu; hãy xuất PDF trước khi đóng.</p>';modal('Cài MyPDF',body,[{label:'Đã hiểu',primary:true}])};
