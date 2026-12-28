@@ -2,7 +2,7 @@ import * as pdfjs from './vendor/pdf.min.mjs';
 import {buildPDF,moveSelected} from './engine.js?v=120';
 import {normalizeQuery,findTextMatches,highlightPolygon,clampZoom,pinchZoom} from './reader-tools.js?v=103';
 import {createScanner} from './scanner.js?v=110';
-import {createOCR} from './ocr.js?v=140';
+import {createConverter} from './converter.js?v=150';
 import {createCompressor} from './compressor.js?v=130';
 import {createAnnotationEditor} from './annotations.js?v=120';
 import {paintPageAnnotations,rotatePageAnnotations} from './annotation-core.js';
@@ -205,7 +205,7 @@ scrollReader.addEventListener('touchcancel',()=>{if(pinch)finishPinch()},{passiv
 for(const type of ['gesturestart','gesturechange','gestureend'])scrollReader.addEventListener(type,e=>{if(view==='reader'&&e.cancelable)e.preventDefault()},{passive:false});
 
 // PDF search: scan the text layer in page order, keep polygon locations only.
-// Search runs locally and is cancellable; image-only PDFs require OCR later.
+// Search runs locally and is cancellable; image-only PDFs have no searchable text.
 function paintHighlights(slot){
  const holder=slot.el.querySelector('.reader-sheet-content');
  if(!holder||!holder.querySelector('canvas'))return;
@@ -279,7 +279,7 @@ async function runSearch(){
  searchRunning=false;
  if(searchResults.length)searchStatus((searchActive+1)+' / '+searchResults.length+' kết quả'+(errors?' · '+errors+' trang lỗi':''));
  else if(errors)searchStatus('Không tìm thấy · '+errors+' trang không đọc được chữ');
- else if(!textPages)searchStatus('PDF không có lớp chữ. Tài liệu scan cần OCR.');
+ else if(!textPages)searchStatus('PDF ảnh scan không có lớp văn bản để tìm kiếm.');
  else searchStatus('Không tìm thấy "'+$('reader-search-input').value.trim()+'"');
 }
 $('reader-search-toggle').onclick=()=>{$('reader-search-panel').hidden?openSearch():closeSearch()};
@@ -331,7 +331,7 @@ async function getWorkspacePDF(){
 function exportToolPDF(file,pageCount,hide,title){
  const content=document.createElement('div'),desc=document.createElement('p'),name=document.createElement('input');
  desc.textContent=pageCount+' trang · '+(file.size/1024).toFixed(1)+' KB';name.type='text';name.value=file.name;name.setAttribute('aria-label','Tên PDF');content.append(desc,name);
- const filename=()=>((name.value.trim()||'MyPDF-nen').replace(/[\\/:*?"<>|]/g,'_').replace(/\.pdf$/i,'')+'.pdf');
+ const filename=()=>((name.value.trim()||'MyPDF').replace(/[\\/:*?"<>|]/g,'_').replace(/\.pdf$/i,'')+'.pdf');
  const newFile=()=>new File([file],filename(),{type:'application/pdf'});
  const actions=[
   {label:'Mở trong MyPDF',action:()=>{const f=newFile();hide();setView('pages');importFiles([f]);}},
@@ -341,11 +341,11 @@ function exportToolPDF(file,pageCount,hide,title){
  modal(title,content,actions);
 }
 const compressor=createCompressor({PDFLib:lib,pdfjs,toast,hasWorkspace:()=>pages.length>0,getWorkspace:getWorkspacePDF,onPDF:(f,n)=>exportToolPDF(f,n,()=>compressor.hide(),'Xuất PDF đã nén')});
-const ocr=createOCR({PDFLib:lib,pdfjs,toast,hasWorkspace:()=>pages.length>0,getWorkspace:getWorkspacePDF,onPDF:(f,n)=>exportToolPDF(f,n,()=>ocr.hide(),'Xuất PDF có lớp chữ OCR')});
+const converter=createConverter({PDFLib:lib,pdfjs,toast,hasWorkspace:()=>pages.length>0,getWorkspace:getWorkspacePDF,onPDF:(f,n)=>exportToolPDF(f,n,()=>converter.hide(),'Xuất PDF từ ảnh')});
 function annotateSelected(){const chosen=pages.findIndex(p=>selected.has(p.id));annotationEditor.open(chosen>=0?chosen:Math.max(0,readerIndex));}
 $('annotate-page').onclick=annotateSelected;
 $('reader-annotate').onclick=()=>annotationEditor.open(readerIndex);
-document.querySelectorAll('.tool').forEach(b=>b.onclick=()=>{const a=b.dataset.action;if(a==='ocr'){ocr.open();return;}if(a==='compress'){compressor.open();return;}if(a==='scan'){scanner.open();return;}if(a==='annotate'){if(!pages.length){toast('Chọn một PDF rồi mở Ký & đóng dấu.');pick();}else annotateSelected();return;}if(a==='merge'){setView('pages');pick();return}if(!pages.length){if(a==='open')setView('reader');pick();return}if(a==='open')setView('reader');else{setView('pages');if(a==='split')toast('Chọn các trang cần tách rồi bấm Tách.')} if(view!=='reader')$('workspace').scrollIntoView({behavior:'smooth'})});
+document.querySelectorAll('.tool').forEach(b=>b.onclick=()=>{const a=b.dataset.action;if(a==='convert'){converter.open();return;}if(a==='compress'){compressor.open();return;}if(a==='scan'){scanner.open();return;}if(a==='annotate'){if(!pages.length){toast('Chọn một PDF rồi mở Ký & đóng dấu.');pick();}else annotateSelected();return;}if(a==='merge'){setView('pages');pick();return}if(!pages.length){if(a==='open')setView('reader');pick();return}if(a==='open')setView('reader');else{setView('pages');if(a==='split')toast('Chọn các trang cần tách rồi bấm Tách.')} if(view!=='reader')$('workspace').scrollIntoView({behavior:'smooth'})});
 const workspace=$('workspace');workspace.ondragover=e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();workspace.classList.add('dragover')}};workspace.ondragleave=e=>{if(!workspace.contains(e.relatedTarget))workspace.classList.remove('dragover')};workspace.ondrop=e=>{workspace.classList.remove('dragover');if(e.dataTransfer.files.length){e.preventDefault();importFiles([...e.dataTransfer.files])}};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e});
 $('install').onclick=()=>{if(installPrompt){installPrompt.prompt();return}const body=document.createElement('div');body.innerHTML='<p>Trên iPhone, mở địa chỉ app bằng Safari.</p><ol><li>Chạm nút Chia sẻ.</li><li>Chọn Thêm vào màn hình chính.</li><li>Bật Mở dưới dạng ứng dụng web nếu có, rồi chạm Thêm.</li></ol><p>Đợi trạng thái “Sẵn sàng offline” trước khi tắt mạng. File đang làm không tự lưu; hãy xuất PDF trước khi đóng.</p>';modal('Cài MyPDF',body,[{label:'Đã hiểu',primary:true}])};
